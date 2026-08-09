@@ -6,6 +6,7 @@ AirQR enables zero-network, air-gapped file transfers between devices using anim
 
 ## Key Features
 
+- **Installable Progressive Web App (PWA)**: Full Android/Chrome native prompt installability and iOS standalone app shell caching with `#0A0A0B` dark theme integration.
 - **True Air-Gap Security**: Zero network requests. 100% in-browser processing.
 - **Fountain Coding (BC-UR)**: Continuous rateless QR frame loop. Drops or missed frames don't break the transfer—the receiver reconstructs the payload once enough unique fragments are captured.
 - **Live Camera Scanning**: High-frequency canvas sampling (~15 FPS throttling) with real-time feedback and percentage complete tracking.
