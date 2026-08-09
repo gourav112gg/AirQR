@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22><rect width=%2224%22 height=%2224%22 rx=%225%22 fill=%22%230A0A0B%22/><rect x=%224%22 y=%224%22 width=%226%22 height=%226%22 fill=%22%2322D3EE%22/><rect x=%2214%22 y=%2214%22 width=%226%22 height=%226%22 fill=%22%2322D3EE%22/></svg>" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>AirQR — Offline File Transfer</title>
+    <meta name="description" content="Transfer files between devices with zero network — animated QR codes and your camera, nothing else." />
+    <script>
+      window.global = window;
+      window.process = window.process || {
+        env: { NODE_ENV: 'development' },
+        nextTick: function(fn) { setTimeout(fn, 0); },
+        browser: true,
+        version: '',
+        versions: {},
+        platform: 'browser',
+        on: function() {},
+        addListener: function() {},
+        removeListener: function() {},
+        emit: function() {},
+        cwd: function() { return '/'; }
+      };
+    </script>
+  </head>
+  <body class="noise-bg">
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
