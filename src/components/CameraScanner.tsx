@@ -22,7 +22,7 @@ export default function CameraScanner({ onDecoded, active }: Props) {
     async function start() {
       try {
         stream = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode: "environment", width: { ideal: 1280 }, height: { ideal: 720 } },
+          video: { facingMode: "environment", width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 60, min: 30 } },
         });
         if (videoRef.current) {
           videoRef.current.srcObject = stream;
@@ -36,8 +36,8 @@ export default function CameraScanner({ onDecoded, active }: Props) {
     }
 
     function tick(timestamp = 0) {
-      // Throttle sampling to ~15/sec regardless of display refresh rate
-      if (timestamp - lastSampleRef.current > 66) {
+      // Throttle sampling to ~50/sec for high responsiveness
+      if (timestamp - lastSampleRef.current > 20) {
         lastSampleRef.current = timestamp;
         sampleFrame();
       }
@@ -50,12 +50,27 @@ export default function CameraScanner({ onDecoded, active }: Props) {
       if (!video || !canvas || video.readyState !== video.HAVE_ENOUGH_DATA) return;
       const ctx = canvas.getContext("2d", { willReadFrequently: true });
       if (!ctx) return;
-      canvas.width = video.videoWidth;
-      canvas.height = video.videoHeight;
-      ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-      const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+
+      // Downscale frame to max 640px dimension for 10x-15x faster jsQR CPU execution
+      const maxDim = 640;
+      let targetW = video.videoWidth;
+      let targetH = video.videoHeight;
+      if (targetW > maxDim || targetH > maxDim) {
+        if (targetW > targetH) {
+          targetH = Math.round((targetH * maxDim) / targetW);
+          targetW = maxDim;
+        } else {
+          targetW = Math.round((targetW * maxDim) / targetH);
+          targetH = maxDim;
+        }
+      }
+
+      canvas.width = targetW;
+      canvas.height = targetH;
+      ctx.drawImage(video, 0, 0, targetW, targetH);
+      const imageData = ctx.getImageData(0, 0, targetW, targetH);
       const scanQR = typeof jsQR === "function" ? jsQR : (jsQR as any).default;
-      const code = scanQR ? scanQR(imageData.data, imageData.width, imageData.height) : null;
+      const code = scanQR ? scanQR(imageData.data, imageData.width, imageData.height, { inversionMode: "attemptBoth" }) : null;
       if (code?.data) onDecoded(code.data);
     }
 

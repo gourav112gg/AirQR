@@ -7,12 +7,16 @@ import { TransferDecoder } from "../lib/transfer";
 export default function ReceiverScan() {
   const navigate = useNavigate();
   const decoderRef = useRef(new TransferDecoder());
+  const lastScannedTextRef = useRef<string>("");
   const [percent, setPercent] = useState(0);
   const [stalled, setStalled] = useState(false);
   const lastProgressAt = useRef(Date.now());
 
   const handleDecoded = useCallback(
     (text: string) => {
+      if (text === lastScannedTextRef.current) return;
+      lastScannedTextRef.current = text;
+
       const progress = decoderRef.current.receive(text);
       setPercent((prev) => {
         if (progress.percent > prev) lastProgressAt.current = Date.now();
