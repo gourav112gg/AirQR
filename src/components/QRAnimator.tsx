@@ -27,7 +27,7 @@ export default function QRAnimator({ encoder, fps, onFrame }: Props) {
       try {
         if (toCanvas) {
           await toCanvas(canvasRef.current, part, {
-            margin: 1,
+            margin: 3,
             width: 480,
             color: { dark: "#0A0A0B", light: "#FFFFFF" },
             errorCorrectionLevel: "L",

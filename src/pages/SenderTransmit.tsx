@@ -11,7 +11,7 @@ export default function SenderTransmit() {
   const file = (location.state as { file?: File } | null)?.file ?? null;
 
   const [encoder, setEncoder] = useState<EncoderHandle | null>(null);
-  const [fps, setFps] = useState(12);
+  const [fps, setFps] = useState(8);
   const [frameIndex, setFrameIndex] = useState(0);
 
   useEffect(() => {

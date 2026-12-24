@@ -53,7 +53,7 @@ export interface EncoderHandle {
 // maxFragmentLength ~ bytes of the raw payload per QR fragment before UR/bytewords encoding.
 // Smaller = more frames but each renders/scans faster on low-end cameras.
 export function createEncoder(payload: Buffer, maxFragmentLength?: number): EncoderHandle {
-  const len = maxFragmentLength ?? (payload.length < 2000 ? 90 : payload.length < 20000 ? 140 : 180);
+  const len = maxFragmentLength ?? (payload.length < 2000 ? 70 : payload.length < 20000 ? 100 : 130);
   const ur = UR.fromBuffer(payload);
   const encoder = new UREncoder(ur, len, 0);
   return {
