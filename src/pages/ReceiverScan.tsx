@@ -8,29 +8,49 @@ export default function ReceiverScan() {
   const navigate = useNavigate();
   const decoderRef = useRef(new TransferDecoder());
   const lastScannedTextRef = useRef<string>("");
+  const finalizingRef = useRef(false);
   const [percent, setPercent] = useState(0);
+  const [framesReceived, setFramesReceived] = useState(0);
   const [stalled, setStalled] = useState(false);
   const lastProgressAt = useRef(Date.now());
 
   const handleDecoded = useCallback(
-    (text: string) => {
+    async (text: string) => {
+      if (finalizingRef.current) return;
       if (text === lastScannedTextRef.current) return;
       lastScannedTextRef.current = text;
 
       const progress = decoderRef.current.receive(text);
+      if (progress.accepted) {
+        lastProgressAt.current = Date.now();
+        setFramesReceived((c) => c + 1);
+      }
       setPercent((prev) => {
         if (progress.percent > prev) lastProgressAt.current = Date.now();
         return Math.max(prev, progress.percent);
       });
       if (progress.isComplete) {
-        const result = decoderRef.current.finalize();
+        finalizingRef.current = true;
+        const result = await decoderRef.current.finalize();
         if (result) {
           navigate("/receive/success", { state: result });
+        } else {
+          finalizingRef.current = false;
         }
       }
     },
     [navigate]
   );
+
+  const handleReset = useCallback(() => {
+    decoderRef.current = new TransferDecoder();
+    lastScannedTextRef.current = "";
+    finalizingRef.current = false;
+    lastProgressAt.current = Date.now();
+    setPercent(0);
+    setFramesReceived(0);
+    setStalled(false);
+  }, []);
 
   useEffect(() => {
     const interval = setInterval(() => {
@@ -43,15 +63,25 @@ export default function ReceiverScan() {
     <div className="min-h-screen flex flex-col bg-obsidian-950">
       <header className="flex items-center justify-between px-5 py-4 border-b border-obsidian-800">
         <span className="text-lg font-extrabold text-white">AirQR</span>
-        <button
-          onClick={() => navigate("/")}
-          className="settle inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-obsidian-700 text-sm text-obsidian-400 hover:text-white"
-        >
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-            <path d="M18 6L6 18M6 6l12 12" strokeLinecap="round" />
-          </svg>
-          Stop
-        </button>
+        <div className="flex items-center gap-2">
+          {framesReceived > 0 && (
+            <button
+              onClick={handleReset}
+              className="settle px-3 py-1.5 rounded-lg border border-obsidian-700 text-sm text-obsidian-400 hover:text-white"
+            >
+              Reset
+            </button>
+          )}
+          <button
+            onClick={() => navigate("/")}
+            className="settle inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-obsidian-700 text-sm text-obsidian-400 hover:text-white"
+          >
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+              <path d="M18 6L6 18M6 6l12 12" strokeLinecap="round" />
+            </svg>
+            Stop
+          </button>
+        </div>
       </header>
 
       <div className="relative flex-1">
@@ -74,7 +104,9 @@ export default function ReceiverScan() {
             className="rounded-xl border-l-2 border-accent bg-obsidian-900/80 backdrop-blur-md p-4"
           >
             <div className="flex justify-between text-xs font-mono text-obsidian-400 mb-2">
-              <span>RECEIVING CHUNK...</span>
+              <span>
+                {framesReceived > 0 ? `RECEIVING CHUNKS (${framesReceived} captured)` : "POINT CAMERA AT QR STREAM..."}
+              </span>
               <span className="text-accent">{percent}%</span>
             </div>
             <div className="h-1.5 rounded-full bg-obsidian-800 overflow-hidden">

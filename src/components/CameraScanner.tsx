@@ -6,7 +6,21 @@ interface Props {
   active: boolean;
 }
 
-// Live camera feed sampled to a canvas at a throttled rate, decoded via jsQR.
+type BarcodeDetectorLike = {
+  detect: (source: ImageBitmapSource) => Promise<Array<{ rawValue?: string }>>;
+};
+
+function createBarcodeDetector(): BarcodeDetectorLike | null {
+  const BD = (globalThis as any).BarcodeDetector;
+  if (!BD) return null;
+  try {
+    return new BD({ formats: ["qr_code"] });
+  } catch {
+    return null;
+  }
+}
+
+// Live camera feed decoded via native BarcodeDetector (when supported) with jsQR fallback.
 // No frames or images are ever sent anywhere — decoding happens entirely in-browser.
 export default function CameraScanner({ onDecoded, active }: Props) {
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -16,6 +30,7 @@ export default function CameraScanner({ onDecoded, active }: Props) {
   const lastSampleRef = useRef(0);
   const onDecodedRef = useRef(onDecoded);
   const frameCountRef = useRef(0);
+  const detectingRef = useRef(false);
 
   useEffect(() => {
     onDecodedRef.current = onDecoded;
@@ -25,6 +40,7 @@ export default function CameraScanner({ onDecoded, active }: Props) {
     if (!active) return;
     let cancelled = false;
     let stream: MediaStream | undefined;
+    const barcodeDetector = createBarcodeDetector();
 
     async function openCamera(): Promise<MediaStream> {
       const attempts: MediaStreamConstraints[] = [
@@ -73,15 +89,15 @@ export default function CameraScanner({ onDecoded, active }: Props) {
 
     function tick(timestamp = 0) {
       if (cancelled) return;
-      // Throttle sampling to ~30/sec for responsive decoding without saturating CPU
-      if (timestamp - lastSampleRef.current >= 33) {
+      // Sample at ~30/sec for instant QR capture without saturating the main thread
+      if (timestamp - lastSampleRef.current >= 30) {
         lastSampleRef.current = timestamp;
-        sampleFrame();
+        void sampleFrame();
       }
       rafRef.current = requestAnimationFrame(tick);
     }
 
-    function decodeRegion(
+    function decodeRegionJsQR(
       ctx: CanvasRenderingContext2D,
       video: HTMLVideoElement,
       sx: number,
@@ -105,35 +121,52 @@ export default function CameraScanner({ onDecoded, active }: Props) {
       });
     }
 
-    function sampleFrame() {
+    async function sampleFrame() {
       const video = videoRef.current;
-      const canvas = canvasRef.current;
-      if (!video || !canvas || video.readyState < video.HAVE_CURRENT_DATA) return;
+      if (!video || video.readyState < video.HAVE_CURRENT_DATA) return;
       const vw = video.videoWidth;
       const vh = video.videoHeight;
       if (!vw || !vh) return;
 
+      // Fast path: native hardware-accelerated BarcodeDetector reads directly from <video>
+      if (barcodeDetector) {
+        if (detectingRef.current) return;
+        detectingRef.current = true;
+        try {
+          const results = await barcodeDetector.detect(video);
+          if (!cancelled && results.length > 0 && results[0].rawValue) {
+            onDecodedRef.current(results[0].rawValue);
+            return;
+          }
+        } catch {
+          // Fall through to jsQR if BarcodeDetector fails on this frame
+        } finally {
+          detectingRef.current = false;
+        }
+      }
+
+      const canvas = canvasRef.current;
+      if (!canvas) return;
       const ctx = canvas.getContext("2d", { willReadFrequently: true });
       if (!ctx) return;
 
       frameCountRef.current += 1;
 
-      // Primary pass: crop the centered square viewfinder region at up to 640x640
-      // so QR modules keep 2-3x higher pixel density than shrinking the full 16:9 frame.
+      // Primary jsQR pass: crop centered square viewfinder region at up to 720x720
       const cropSize = Math.min(vw, vh);
       const sx = Math.floor((vw - cropSize) / 2);
       const sy = Math.floor((vh - cropSize) / 2);
-      const outSize = Math.min(cropSize, 640);
+      const outSize = Math.min(cropSize, 720);
 
-      let code = decodeRegion(ctx, video, sx, sy, cropSize, cropSize, outSize, outSize);
+      let code = decodeRegionJsQR(ctx, video, sx, sy, cropSize, cropSize, outSize, outSize);
 
-      // Fallback every 4th frame: scan full frame in case QR is off-center
-      if (!code?.data && frameCountRef.current % 4 === 0 && vw !== vh) {
+      // Fallback every 3rd frame: scan full frame in case QR is off-center
+      if (!code?.data && frameCountRef.current % 3 === 0 && vw !== vh) {
         const maxDim = 720;
         const scale = Math.min(1, maxDim / Math.max(vw, vh));
         const fw = Math.round(vw * scale);
         const fh = Math.round(vh * scale);
-        code = decodeRegion(ctx, video, 0, 0, vw, vh, fw, fh);
+        code = decodeRegionJsQR(ctx, video, 0, 0, vw, vh, fw, fh);
       }
 
       if (code?.data) onDecodedRef.current(code.data);
@@ -148,7 +181,7 @@ export default function CameraScanner({ onDecoded, active }: Props) {
   }, [active]);
 
   return (
-    <div className="relative w-full h-full overflow-hidden bg-obsidian-950">
+    <div className="absolute inset-0 overflow-hidden bg-obsidian-950">
       <video ref={videoRef} className="w-full h-full object-cover" muted playsInline />
       <canvas ref={canvasRef} className="hidden" />
       {error && (

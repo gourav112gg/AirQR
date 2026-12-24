@@ -3,8 +3,8 @@ import { useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
 import Header from "../components/Header";
 
-// Soft ceiling for Phase 1 optical transfer — beyond this, warn but don't block.
-const SOFT_LIMIT_BYTES = 50 * 1024;
+// Soft ceiling for optical transfer — up to 5 MB supported; warn beyond 5 MB.
+const SOFT_LIMIT_BYTES = 5 * 1024 * 1024;
 
 function formatSize(bytes: number) {
   if (bytes < 1024) return `${bytes} B`;

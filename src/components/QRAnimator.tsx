@@ -27,14 +27,15 @@ export default function QRAnimator({ encoder, fps, onFrame }: Props) {
       try {
         if (toCanvas) {
           await toCanvas(canvasRef.current, part, {
-            margin: 3,
-            width: 480,
+            margin: 4,
+            width: 512,
             color: { dark: "#0A0A0B", light: "#FFFFFF" },
             errorCorrectionLevel: "L",
           });
           if (canvasRef.current) {
             canvasRef.current.style.width = "100%";
             canvasRef.current.style.height = "auto";
+            canvasRef.current.style.imageRendering = "pixelated";
           }
         }
         setReady(true);
